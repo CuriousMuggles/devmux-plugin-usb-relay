@@ -13,7 +13,6 @@ import sys
 import threading
 import time
 import tempfile
-import crash_diagnostics
 
 CREATE_NO_WINDOW = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
 
@@ -90,11 +89,11 @@ class USBRelayService:
         library_dir = Path(__file__).resolve().parent / 'native'
         helper = library_dir / 'RelayProbe.exe'
         if not helper.is_file() and not getattr(sys, 'frozen', False):
-            workspace = Path(__file__).resolve().parents[2]
-            helper = workspace / 'build' / 'relay-probe' / 'RelayProbe.exe'
-            library_dir = workspace / 'vendor' / 'usb-relay' / 'bin'
+            project = Path(__file__).resolve().parent
+            helper = project / 'build' / 'relay-probe' / 'RelayProbe.exe'
+            library_dir = project / 'vendor'
         if not helper.is_file():
-            raise RuntimeError('缺少继电器辅助程序；源码运行请先执行 python -B -m relay.relay_probe_build')
+            raise RuntimeError('缺少继电器辅助程序；源码运行请先执行 python -B tools/build_native.py')
         argv = [str(helper), action, str(library_dir)]
         if action == 'status':
             argv.append(serial)
@@ -123,20 +122,20 @@ class USBRelayService:
         started = time.monotonic()
         proc = subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=subprocess.PIPE, **kwargs)
         self.log('USB', f'子进程启动 PID {proc.pid}，程序 {Path(argv[0]).name}，超时 {timeout}s')
-        crash_diagnostics.mark('usb-child-running', childPid=proc.pid, program=Path(argv[0]).name, serial=self.serial)
+        self.log('USB', f'usb-child-running childPid={proc.pid} program={Path(argv[0]).name} serial={self.serial}')
         try:
             stdout, stderr = proc.communicate(timeout=timeout)
         except subprocess.TimeoutExpired:
             self.log('USB', f'子进程超时 PID {proc.pid}，开始终止')
             proc.kill()
             proc.communicate()
-            crash_diagnostics.mark('usb-child-timeout', childPid=proc.pid, exitCode=proc.returncode)
+            self.log('USB', f'usb-child-timeout childPid={proc.pid} exitCode={proc.returncode}')
             raise
         elapsed = (time.monotonic()-started)*1000
         self.log('USB', f'子进程结束 PID {proc.pid}，退出码 {proc.returncode} / 0x{proc.returncode & 0xffffffff:08X}，耗时 {elapsed:.0f}ms，stdout {len(stdout)}B，stderr {len(stderr)}B')
         if stderr:
             self.log('USB', f'子进程 stderr PID {proc.pid}：{stderr.decode("utf-8", errors="replace")[-2000:]}')
-        crash_diagnostics.mark('usb-child-returned', childPid=proc.pid, exitCode=proc.returncode, elapsedMs=elapsed)
+        self.log('USB', f'usb-child-returned childPid={proc.pid} exitCode={proc.returncode} elapsedMs={elapsed:.0f}')
         return subprocess.CompletedProcess(argv, proc.returncode, stdout, stderr)
 
     def _read(self):

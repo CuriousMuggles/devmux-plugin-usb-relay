@@ -1,7 +1,7 @@
 {
   "id": "usb-relay",
   "name": "USB 继电器",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "apiVersion": 1,
   "backend": "main.py",
   "frontend": "index.html",
@@ -16,5 +16,12 @@
     "set",
     "diagnose"
   ],
-  "permissions": []
+  "permissions": [],
+  "pack": {
+    "build": "tools/build_native.py",
+    "assets": {
+      "native/RelayProbe.exe": "build/relay-probe/RelayProbe.exe",
+      "native/usb_relay_device.dll": "vendor/usb_relay_device.dll"
+    }
+  }
 }
